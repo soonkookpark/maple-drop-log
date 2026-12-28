@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>메이플 득템 일지</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>메이플 득템 일지</h1>
+  </header>
+
+  <p id="banner" class="banner" role="alert" hidden></p>
+
+  <main class="layout">
+    <section class="panel panel-main" aria-labelledby="record-title">
+      <h2 id="record-title">기록하기</h2>
+      <form id="record-form">
+        <fieldset class="field">
+          <legend class="label">보스</legend>
+          <p id="no-catalog" class="note" hidden>보스 목록이 없습니다. <code>node tools/fetch-assets.mjs</code>를 먼저 실행해 주세요.</p>
+          <div id="boss-free-wrap" class="input-field" hidden>
+            <label for="boss-free">보스 이름</label>
+            <input id="boss-free" type="text" maxlength="40" autocomplete="off">
+          </div>
+          <div id="boss-list" class="tiles tiles-boss"></div>
+        </fieldset>
+
+        <p id="pick-hint" class="note field">보스를 고르면 난이도와 드랍 아이템이 나옵니다.</p>
+
+        <fieldset id="diff-field" class="field" hidden>
+          <legend class="label">난이도</legend>
+          <div id="diff-list" class="seg"></div>
+        </fieldset>
+
+        <fieldset id="item-field" class="field" hidden>
+          <legend class="label">아이템</legend>
+          <p id="no-drops" class="note" hidden>이 난이도에는 정해진 드랍이 없습니다. 다른 난이도를 고르거나 직접 입력으로 남겨 주세요.</p>
+          <div id="item-list" class="tiles tiles-item"></div>
+          <div id="custom-wrap" class="input-field custom" hidden>
+            <label for="custom-name">아이템 이름</label>
+            <input id="custom-name" type="text" maxlength="60" autocomplete="off">
+          </div>
+        </fieldset>
+
+        <div class="details field">
+          <div class="input-field">
+            <label for="date">날짜</label>
+            <input id="date" type="date">
+          </div>
+          <div class="input-field">
+            <label for="character">캐릭터</label>
+            <input id="character" type="text" list="characters" maxlength="40" autocomplete="off">
+            <datalist id="characters"></datalist>
+          </div>
+          <div class="input-field">
+            <label for="memo">메모</label>
+            <input id="memo" type="text" maxlength="200" autocomplete="off" placeholder="예: 4인 파티, 분배 완료">
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="submit" class="btn-primary" type="submit" disabled>기록하기</button>
+          <p id="submit-hint" class="note" aria-live="polite">아이템을 고르면 기록할 수 있습니다.</p>
+        </div>
+        <p id="record-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="log-title">
+      <div class="panel-head">
+        <h2 id="log-title" tabindex="-1">일지</h2>
+        <div id="filter-wrap" class="filter" hidden>
+          <label for="boss-filter">보스</label>
+          <select id="boss-filter"></select>
+        </div>
+      </div>
+      <p id="log-empty" class="empty">아직 기록이 없습니다. 위에서 보스를 골라 첫 득템을 남겨 보세요.</p>
+      <div id="log-list"></div>
+    </section>
+
+    <aside class="side">
+      <section class="panel" aria-labelledby="count-title">
+        <h2 id="count-title">모은 개수</h2>
+        <p id="count-empty" class="note">기록이 쌓이면 아이템별로 몇 개 먹었는지 여기에 나옵니다.</p>
+        <table id="count-table" class="counts" hidden>
+          <thead><tr><th scope="col">아이템</th><th scope="col" class="num">개수</th></tr></thead>
+          <tbody id="count-body"></tbody>
+        </table>
+      </section>
+
+      <section class="panel" aria-labelledby="backup-title">
+        <h2 id="backup-title">백업</h2>
+        <p class="note">구글 시트를 연결하지 않으면 기록은 이 브라우저에만 저장됩니다. 브라우저 데이터를 지우기 전에 내보내 두세요.</p>
+        <div class="backup-actions">
+          <button id="export" class="btn-outline" type="button">내보내기</button>
+          <button id="import" class="btn-outline" type="button">가져오기</button>
+          <input id="import-file" type="file" accept=".json" aria-label="가져올 일지 파일" hidden>
+        </div>
+        <p id="backup-msg" class="note" aria-live="polite"></p>
+        <p id="backup-error" class="error" role="alert"></p>
+
+        <div class="sheet">
+          <h3>구글 시트 연결</h3>
+          <p class="note">내 구글 시트에 일지를 함께 보관합니다. 설정 방법은 구글시트-연동.md에 있습니다.</p>
+          <div id="sheet-off" class="sheet-off">
+            <div class="input-field">
+              <label for="sheet-url">웹 앱 주소</label>
+              <input id="sheet-url" type="text" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+            </div>
+            <button id="sheet-connect" class="btn-outline" type="button">연결</button>
+          </div>
+          <div id="sheet-on" hidden>
+            <p id="sheet-state" class="sheet-state"></p>
+            <div class="backup-actions">
+              <button id="sheet-sync" class="btn-outline" type="button">지금 동기화</button>
+              <button id="sheet-disconnect" class="btn-text" type="button">연결 끊기</button>
+            </div>
+          </div>
+          <p id="sheet-status" class="note" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+<script src="data/catalog.js"></script>
+<script src="log.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
