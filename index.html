@@ -14,7 +14,12 @@
 
   <p id="banner" class="banner" role="alert" hidden></p>
 
-  <main class="layout">
+  <div class="tabs" role="tablist" aria-label="화면">
+    <button id="tab-log" class="tab" role="tab" type="button" aria-selected="true" aria-controls="view-log">득템 일지</button>
+    <button id="tab-chars" class="tab" role="tab" type="button" aria-selected="false" aria-controls="view-chars" tabindex="-1">캐릭터</button>
+  </div>
+
+  <main id="view-log" class="layout" role="tabpanel" aria-labelledby="tab-log">
     <section class="panel panel-main" aria-labelledby="record-title">
       <h2 id="record-title">기록하기</h2>
       <form id="record-form">
@@ -43,6 +48,11 @@
             <label for="custom-name">아이템 이름</label>
             <input id="custom-name" type="text" maxlength="60" autocomplete="off">
           </div>
+        </fieldset>
+
+        <fieldset id="chips-field" class="field" hidden>
+          <legend class="label">내 캐릭터</legend>
+          <div id="chips" class="chips"></div>
         </fieldset>
 
         <div class="details field">
@@ -75,6 +85,8 @@
         <div id="filter-wrap" class="filter" hidden>
           <label for="boss-filter">보스</label>
           <select id="boss-filter"></select>
+          <label for="char-filter">캐릭터</label>
+          <select id="char-filter"></select>
         </div>
       </div>
       <p id="log-empty" class="empty">아직 기록이 없습니다. 위에서 보스를 골라 첫 득템을 남겨 보세요.</p>
@@ -124,6 +136,55 @@
       </section>
     </aside>
   </main>
+
+  <main id="view-chars" class="layout" role="tabpanel" aria-labelledby="tab-chars" hidden>
+    <aside class="side chars-side">
+      <section class="panel" aria-labelledby="key-title">
+        <h2 id="key-title">넥슨 API 키</h2>
+        <p class="note">openapi.nexon.com 로그인 → 내 애플리케이션 → 애플리케이션 등록 → 메이플스토리, 개발 단계로 등록하면 키가 나옵니다.</p>
+        <div id="key-off" class="sheet-off">
+          <div class="input-field">
+            <label for="key-input">API 키</label>
+            <input id="key-input" type="password" autocomplete="off" spellcheck="false" maxlength="200">
+          </div>
+          <button id="key-save" class="btn-outline" type="button">저장</button>
+        </div>
+        <div id="key-on" hidden>
+          <p class="sheet-state">키가 저장되어 있습니다.</p>
+          <div class="backup-actions">
+            <button id="key-clear" class="btn-text" type="button">키 지우기</button>
+          </div>
+        </div>
+        <p class="note key-warn">키는 이 브라우저에만 저장됩니다. 남에게 주지 마세요.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="add-title">
+        <h2 id="add-title">이름으로 추가</h2>
+        <p class="note">목록 불러오기가 안 될 때 캐릭터 이름으로 하나씩 넣을 수 있습니다. 추가하면 일지에 쓰는 것으로 켜집니다.</p>
+        <div class="sheet-off">
+          <div class="input-field">
+            <label for="add-name">캐릭터 이름</label>
+            <input id="add-name" type="text" maxlength="40" autocomplete="off">
+          </div>
+          <button id="add-btn" class="btn-outline" type="button">추가</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="panel chars-main" aria-labelledby="chars-title">
+      <h2 id="chars-title">내 캐릭터</h2>
+      <div class="backup-actions chars-actions">
+        <button id="chars-load" class="btn-primary" type="button">내 캐릭터 불러오기</button>
+        <button id="chars-refresh" class="btn-outline" type="button">새로 고침</button>
+      </div>
+      <p id="chars-status" class="note" role="status" aria-live="polite"></p>
+      <p id="chars-updated" class="note"></p>
+      <p id="chars-empty" class="empty">아직 불러온 캐릭터가 없습니다. 키를 저장하고 &ldquo;내 캐릭터 불러오기&rdquo;를 눌러 보세요.</p>
+      <ul id="chars-list" class="rows"></ul>
+    </section>
+  </main>
+
+  <footer class="source">Data based on NEXON Open API</footer>
 </div>
 <script src="data/catalog.js"></script>
 <script src="log.js"></script>

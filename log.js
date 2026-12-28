@@ -113,7 +113,77 @@ const DropLog = (() => {
 
   const isSheetUrl = (t) => /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(t);
 
-  return { mergeSheetAnswer, normalizeEntry, pendingAfterAdd, pendingAfterRemove, applyPending, isSheetUrl, addEntry, removeEntry, filterEntries, groupByDate, countByItem, parseStored, parseImport, mergeEntries };
+  // ── 넥슨 오픈 API 캐릭터: API 응답과 저장된 값을 걸러 내는 순수 함수 ──
+  const isNexonImage = (u) => typeof u === "string" && u.length <= 500 && u.startsWith("https://open.api.nexon.com/");
+
+  const ERRORS = {
+    OPENAPI00001: "넥슨 서버 내부 오류입니다. 잠시 뒤 다시 시도해 주세요.",
+    OPENAPI00002: "이 키로는 쓸 수 없는 기능입니다. 키를 발급한 애플리케이션의 권한을 확인해 주세요.",
+    OPENAPI00003: "넥슨이 찾을 수 없는 캐릭터입니다. 이름을 확인하거나, 이름이 바뀌었다면 목록을 다시 불러 주세요.",
+    OPENAPI00004: "넥슨이 요청을 받아들이지 않았습니다(키 또는 캐릭터 이름 확인).",
+    OPENAPI00005: "API 키가 올바르지 않습니다. 키를 다시 확인해 저장해 주세요.",
+    OPENAPI00006: "넥슨 API 주소가 바뀌었을 수 있습니다. 이 일지를 최신으로 업데이트해 주세요.",
+    OPENAPI00007: "호출 한도를 넘었습니다. 개발 키는 초당 5회, 하루 1,000회까지입니다. 잠시 또는 내일 다시 시도해 주세요.",
+    OPENAPI00009: "넥슨이 데이터를 준비 중입니다. 잠시 뒤 다시 시도해 주세요.",
+    OPENAPI00010: "게임 점검 중입니다. 점검이 끝난 뒤 다시 시도해 주세요.",
+    OPENAPI00011: "넥슨 API 점검 중입니다. 점검이 끝난 뒤 다시 시도해 주세요.",
+  };
+  const nexonErrorMessage = (name) =>
+    (typeof name === "string" && Object.hasOwn(ERRORS, name) && ERRORS[name]) ||
+    `넥슨 API 오류가 났습니다${typeof name === "string" && /^OPENAPI\d{5}$/.test(name) ? ` (${name})` : ""}. 잠시 뒤 다시 시도해 주세요.`;
+
+  // API 필드 이름(character_name…)의 한 캐릭터를 정리한다. 못 쓰면 null.
+  function cleanCharacter(x) {
+    if (!x || typeof x !== "object") return null;
+    const s = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+    const ocid = s(x.ocid, 100), name = s(x.character_name, 40), level = Number(x.character_level);
+    if (!ocid || !name || !Number.isInteger(level) || level < 1 || level > 999) return null;
+    return { ocid, name, world: s(x.world_name, 20), class: s(x.character_class, 40), level };
+  }
+  const byLevelDesc = (a, b) => b.level - a.level;
+  function uniqueByOcid(list) {
+    const seen = new Map();
+    for (const c of list) if (c && !seen.has(c.ocid)) seen.set(c.ocid, c);
+    return [...seen.values()];
+  }
+
+  function parseCharacterList(json) {
+    const accounts = json && Array.isArray(json.account_list) ? json.account_list : [];
+    const all = accounts.flatMap((a) => (a && Array.isArray(a.character_list) ? a.character_list : []));
+    return uniqueByOcid(all.map(cleanCharacter)).sort(byLevelDesc);
+  }
+
+  // character/basic 응답 → { ocid, name, world, class, level, image|null }. 못 읽으면 null.
+  function parseCharacterBasic(ocid, json) {
+    const c = json && typeof json === "object" ? cleanCharacter({ ...json, ocid }) : null;
+    return c && { ...c, image: isNexonImage(json.character_image) ? json.character_image : null };
+  }
+
+  function parseStoredCharacters(text) {
+    let v;
+    try { v = JSON.parse(text); } catch (_) { return []; }
+    if (!Array.isArray(v)) return [];
+    const list = v.map((x) => {
+      const c = x && typeof x === "object" ? cleanCharacter({ ocid: x.ocid, character_name: x.name, world_name: x.world,
+        character_class: x.class, character_level: x.level }) : null;
+      return c && { ...c, image: isNexonImage(x.image) ? x.image : null, picked: x.picked === true,
+        updatedAt: typeof x.updatedAt === "string" ? x.updatedAt.slice(0, 10) : "" };
+    });
+    return uniqueByOcid(list).sort(byLevelDesc);
+  }
+
+  // 목록 API 결과를 저장된 것에 합친다. 정보는 새것으로, picked·image는 유지. 목록에서 사라진 것은 picked만 남긴다.
+  function mergeCharacters(saved, fetched) {
+    const old = new Map(saved.map((c) => [c.ocid, c]));
+    const ids = new Set(fetched.map((c) => c.ocid));
+    const merged = fetched.map((c) => {
+      const o = old.get(c.ocid);
+      return { ...c, image: o ? o.image : null, picked: o ? o.picked : false, updatedAt: o ? o.updatedAt : "" };
+    });
+    return [...merged, ...saved.filter((c) => !ids.has(c.ocid) && c.picked)].sort(byLevelDesc);
+  }
+
+  return { isNexonImage, nexonErrorMessage, parseCharacterList, parseCharacterBasic, parseStoredCharacters, mergeCharacters, mergeSheetAnswer, normalizeEntry, pendingAfterAdd, pendingAfterRemove, applyPending, isSheetUrl, addEntry, removeEntry, filterEntries, groupByDate, countByItem, parseStored, parseImport, mergeEntries };
 })();
 
 if (typeof module !== "undefined") module.exports = DropLog; else window.DropLog = DropLog;
